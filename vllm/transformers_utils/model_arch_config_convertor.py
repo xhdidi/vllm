@@ -720,6 +720,22 @@ class Qwen4ExpMTPModelArchConfigConvertor(ModelArchConfigConvertorBase):
         )
 
 
+class Qwen4ExpLoopModelArchConfigConvertor(ModelArchConfigConvertorBase):
+    """Qwen4-Exp loop checkpoints execute more layers than they store weights for.
+
+    `num_hidden_layers` counts the physical weight groups, while vLLM builds one
+    attention layer and cache owner per *virtual* execution slot. The serialized
+    `layer_types` already has one entry per virtual slot, so it is the source of
+    truth for the layer count.
+    """
+
+    def get_num_hidden_layers(self) -> int:
+        layer_types = getattr(self.hf_text_config, "layer_types", None)
+        if layer_types is None:
+            return super().get_num_hidden_layers()
+        return len(layer_types)
+
+
 class BailingHybridMTPModelArchConfigConvertor(ModelArchConfigConvertorBase):
     def get_num_hidden_layers(self) -> int:
         return getattr(self.hf_text_config, "num_nextn_predict_layers", 0)
@@ -868,6 +884,8 @@ MODEL_ARCH_CONFIG_CONVERTORS = {
     "qwen3_5_mtp": Qwen3_5MTPModelArchConfigConvertor,
     "qwen3_omni_moe": Qwen3OmniMoeModelArchConfigConvertor,
     "qwen3_next_mtp": Qwen3NextMTPModelArchConfigConvertor,
+    "qwen4_exp_loop": Qwen4ExpLoopModelArchConfigConvertor,
+    "qwen4_exp_text_loop": Qwen4ExpLoopModelArchConfigConvertor,
     "qwen4_exp_mtp": Qwen4ExpMTPModelArchConfigConvertor,
     "RefinedWeb": FalconModelArchConfigConvertor,
     "RefinedWebModel": FalconModelArchConfigConvertor,

@@ -119,6 +119,10 @@ _TEXT_GENERATION_MODELS = {
         "vllm.models.qwen4_exp",
         "Qwen4ExpForCausalLM",
     ),
+    "Qwen4ExpLoopForCausalLM": (
+        "vllm.models.qwen4_exp",
+        "Qwen4ExpLoopForCausalLM",
+    ),
     "Glm4ForCausalLM": ("glm4", "Glm4ForCausalLM"),
     "Glm4MoeForCausalLM": ("glm4_moe", "Glm4MoeForCausalLM"),
     "Glm4MoeLiteForCausalLM": ("glm4_moe_lite", "Glm4MoeLiteForCausalLM"),
@@ -644,6 +648,10 @@ _MULTIMODAL_MODELS = {
         "vllm.models.qwen4_exp",
         "Qwen4ExpForConditionalGeneration",
     ),
+    "Qwen4ExpLoopForConditionalGeneration": (
+        "vllm.models.qwen4_exp",
+        "Qwen4ExpLoopForConditionalGeneration",
+    ),
     "RForConditionalGeneration": ("rvl", "RForConditionalGeneration"),
     "SkyworkR1VChatModel": ("skyworkr1v", "SkyworkR1VChatModel"),
     "SmolVLMForConditionalGeneration": ("smolvlm", "SmolVLMForConditionalGeneration"),
@@ -943,7 +951,9 @@ _OOT_SUPPORTED_MODELS = {
     "BartForConditionalGeneration": "https://github.com/vllm-project/bart-plugin",
     "Florence2ForConditionalGeneration": "https://github.com/vllm-project/bart-plugin",
     "MBartForConditionalGeneration": "https://github.com/vllm-project/bart-plugin",
-    "Nemotron3_5AsrForRNNT": "https://github.com/Sohaib-Ahmed21/vllm-nemotron-asr-plugin",
+    "Nemotron3_5AsrForRNNT": (
+        "https://github.com/Sohaib-Ahmed21/vllm-nemotron-asr-plugin"
+    ),
 }
 
 
@@ -1693,7 +1703,8 @@ def _fill_model_info_cache(models: list[_LazyRegisteredModel]) -> None:
 
 def _run_in_subprocess(fn: Callable[[], _T]) -> _T:
     # NOTE: We use a temporary directory instead of a temporary file to avoid
-    # issues like https://stackoverflow.com/questions/23212435/permission-denied-to-write-to-my-temporary-file
+    # See https://stackoverflow.com/q/23212435 (permission denied when writing
+    # to a temporary file).
     with tempfile.TemporaryDirectory() as tempdir:
         output_filepath = os.path.join(tempdir, "registry_output.tmp")
 
