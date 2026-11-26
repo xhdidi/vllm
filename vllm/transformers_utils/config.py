@@ -167,6 +167,7 @@ _CONFIG_REGISTRY: dict[str, type[PreTrainedConfig]] = LazyConfigDict(
     step5="Step5Config",
     step5_vl="Step5VLConfig",
     qwen3_asr="Qwen3ASRConfig",
+    qwen4_exp_loop="Qwen4ExpLoopConfig",
     **{"unlimited-ocr": "UnlimitedOCRConfig"},
     unlimited_ocr="UnlimitedOCRConfig",
     **{"deepseek_v41": "DeepseekV41Config"},
@@ -333,7 +334,9 @@ def _patch_hf_transformers_nested_rope_validation() -> None:
                 )
         return _original_validate_rope(self, *args, **kwargs)
 
-    patched_validate_rope.__vllm_nested_rope_patched__ = True  # type: ignore[attr-defined]
+    patched_validate_rope.__vllm_nested_rope_patched__ = (  # type: ignore[attr-defined]
+        True
+    )
     _install_hf_config_validator(
         "validate_rope", patched_validate_rope, _original_validate_rope
     )

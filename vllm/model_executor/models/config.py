@@ -939,7 +939,8 @@ class Qwen3ForSequenceClassificationConfig(VerifyAndUpdateConfig):
         tokens = getattr(config, "classifier_from_token", None)
         assert tokens is not None and len(tokens) == 2, (
             "Try loading the original Qwen3 Reranker?, see: "
-            "https://github.com/vllm-project/vllm/tree/main/examples/pooling/score/qwen3_reranker_offline.py"
+            "https://github.com/vllm-project/vllm/tree/main/examples/pooling/score/"
+            "qwen3_reranker_offline.py"
         )
         text_config = config.get_text_config()
         text_config.method = "from_2_way_softmax"
@@ -1065,6 +1066,16 @@ class Qwen4ExpForCausalLMConfig(Qwen4ExpForConditionalGenerationConfig):
         Qwen4ExpForConditionalGenerationConfig.verify_and_update_config(vllm_config)
 
         _strip_qwen4_exp_mrope(vllm_config.model_config)
+
+
+class Qwen4ExpLoopForConditionalGenerationConfig(
+    Qwen4ExpForConditionalGenerationConfig
+):
+    """Qwen4Exp loop checkpoints share the Qwen4Exp serving contract."""
+
+
+class Qwen4ExpLoopForCausalLMConfig(Qwen4ExpForCausalLMConfig):
+    """Qwen4Exp loop checkpoints share the Qwen4Exp serving contract."""
 
 
 class Qwen4ExpMTPConfig(Qwen4ExpForConditionalGenerationConfig):
@@ -1262,6 +1273,10 @@ MODELS_CONFIG_MAP: dict[str, type[VerifyAndUpdateConfig]] = {
     "Qwen3_5MoeForConditionalGeneration": Qwen3_5ForConditionalGenerationConfig,
     "Qwen4ExpForCausalLM": Qwen4ExpForCausalLMConfig,
     "Qwen4ExpForConditionalGeneration": (Qwen4ExpForConditionalGenerationConfig),
+    "Qwen4ExpLoopForCausalLM": Qwen4ExpLoopForCausalLMConfig,
+    "Qwen4ExpLoopForConditionalGeneration": (
+        Qwen4ExpLoopForConditionalGenerationConfig
+    ),
     "Qwen4ExpMTP": Qwen4ExpMTPConfig,
     "UnlimitedOCRForCausalLM": UnlimitedOCRForCausalLMConfig,
     "VoyageQwen3BidirectionalEmbedModel": VoyageQwen3BidirectionalEmbedModelConfig,

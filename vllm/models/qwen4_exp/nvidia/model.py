@@ -132,7 +132,7 @@ def _remap_qsa_cache_scale_name(
         marker_start = name.find(marker)
         if marker_start < 0 or (marker_start > 0 and name[marker_start - 1] != "."):
             continue
-        suffix = name[marker_start + len(marker) :]
+        suffix = name[marker_start + len(marker):]
         mapped_suffix = scale_suffixes.get(suffix)
         if mapped_suffix is not None:
             return f"{name[: marker_start + len(marker)]}{mapped_suffix}"
@@ -201,6 +201,9 @@ class Qwen4ExpDecoderLayer(nn.Module):
 
         self.config = config
         self.layer_type = layer_type
+        # Loop-executed layers scale their attention/MoE residual writes by
+        # `1 / loop_repeats`. Stock models keep the multiply-free path.
+        self.residual_scale = 1.0
         # MoE SP also enables HC SP, while HC SP can be enabled independently.
         self.use_hc_sequence_parallel = is_hc_sequence_parallel_enabled(vllm_config)
         self.layer_idx = extract_layer_index(prefix)
@@ -334,6 +337,8 @@ class Qwen4ExpDecoderLayer(nn.Module):
         mlp_hc = self.mlp_hyper_connection
         if self.use_hc_sequence_parallel:
             attn_out = sp_reduce_scatter(attn_out)
+        if self.residual_scale != 1.0:
+            attn_out = attn_out * self.residual_scale
         hidden_states, block_input, injection = mlp_hc.combine_and_mix(
             hidden_states, attn_out, injection
         )
@@ -351,6 +356,8 @@ class Qwen4ExpDecoderLayer(nn.Module):
                 mlp_out = (
                     sp_reduce_scatter(mlp_out) if reduce_output else sp_shard(mlp_out)
                 )
+        if self.residual_scale != 1.0:
+            mlp_out = mlp_out * self.residual_scale
         return hidden_states, mlp_out, injection
 
 
@@ -436,8 +443,11 @@ class Qwen4ExpModel(nn.Module):
                 prefix=prefix,
             )
 
+        # `layer_types` has one entry per execution slot. For stock checkpoints
+        # it equals `num_hidden_layers`; loop checkpoints execute more slots
+        # than they store weight groups for.
         self.start_layer, self.end_layer, self.layers = make_layers(
-            config.num_hidden_layers, get_layer, prefix=f"{prefix}.layers"
+            len(config.layer_types), get_layer, prefix=f"{prefix}.layers"
         )
         self.is_fused_shared_expert_enabled = is_model_fused_shared_expert_compatible(
             self.layers,
@@ -709,6 +719,9 @@ class Qwen4ExpForCausalLM(
         orig_to_new_prefix={"model.language_model.": "model."}
     )
     requires_raw_input_tokens = True
+    # Overridden by the loop variant, which reuses one weight group per
+    # physical layer across several virtual execution slots.
+    _model_cls: type[Qwen4ExpModel] = Qwen4ExpModel
 
     def __init__(self, *, vllm_config: VllmConfig, prefix: str = "") -> None:
         super().__init__()
@@ -724,7 +737,7 @@ class Qwen4ExpForCausalLM(
         self.quant_config = vllm_config.quant_config
         self.config = config
         self.scheduler_config = vllm_config.scheduler_config
-        self.model = Qwen4ExpModel(
+        self.model = self._model_cls(
             vllm_config=vllm_config, prefix=maybe_prefix(prefix, "model")
         )
         self.lm_head = ParallelLMHead(
@@ -943,6 +956,8 @@ class Qwen4ExpForConditionalGeneration(
     """Qwen3-VL vision tower backed by the Qwen4Exp language model."""
 
     requires_raw_input_tokens = True
+    # Overridden by the loop variant.
+    _language_model_cls: type[Qwen4ExpForCausalLM] = Qwen4ExpForCausalLM
 
     packed_modules_mapping = Qwen3_5ForConditionalGeneration.packed_modules_mapping | {
         "qkv_proj": Qwen4ExpForCausalLM.packed_modules_mapping["qkv_proj"],
@@ -1026,7 +1041,7 @@ class Qwen4ExpForConditionalGeneration(
             self.deepstack_input_embeds_num_tokens = 0
 
         with self._mark_language_model(vllm_config):
-            self.language_model = Qwen4ExpForCausalLM(
+            self.language_model = self._language_model_cls(
                 vllm_config=vllm_config,
                 prefix=maybe_prefix(prefix, "language_model"),
             )
