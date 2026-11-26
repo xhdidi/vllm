@@ -171,12 +171,9 @@ _CONFIG_REGISTRY: dict[str, type[PreTrainedConfig]] = LazyConfigDict(
     step3p5="Step3p7TextConfig",  # Upstream class, hub remote code fails validation
     step5="Step5Config",
     step5_vl="Step5VLConfig",
-<<<<<<< HEAD
     ricursive="RicursiveConfig",
-=======
-    qwen3_asr="Qwen3ASRConfig",
     qwen4_exp_loop="Qwen4ExpLoopConfig",
->>>>>>> 965636c566... v9-lite support
+    qwen4_exp_text_loop="Qwen4ExpLoopTextConfig",
     **{"unlimited-ocr": "UnlimitedOCRConfig"},
     unlimited_ocr="UnlimitedOCRConfig",
     **{"deepseek_v41": "DeepseekV41Config"},
@@ -343,9 +340,7 @@ def _patch_hf_transformers_nested_rope_validation() -> None:
                 )
         return _original_validate_rope(self, *args, **kwargs)
 
-    patched_validate_rope.__vllm_nested_rope_patched__ = (  # type: ignore[attr-defined]
-        True
-    )
+    patched_validate_rope.__vllm_nested_rope_patched__ = True  # type: ignore[attr-defined]
     _install_hf_config_validator(
         "validate_rope", patched_validate_rope, _original_validate_rope
     )
